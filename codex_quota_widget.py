@@ -1045,7 +1045,10 @@ def run_powershell(command: str) -> subprocess.CompletedProcess[str]:
 def is_desktop_codex_running() -> bool:
     command = (
         "Get-CimInstance Win32_Process | "
-        "Where-Object { $_.Name -ieq 'Codex.exe' -and $_.ExecutablePath -like '*WindowsApps*OpenAI.Codex*' } | "
+        "Where-Object { $_.Name -ieq 'Codex.exe' -and ("
+        "$_.ExecutablePath -like '*WindowsApps*OpenAI.Codex*' -or "
+        "$_.ExecutablePath -like '*\\OpenAI\\Codex\\*'"
+        ") } | "
         "Select-Object -First 1 -ExpandProperty ProcessId"
     )
     return bool(run_powershell(command).stdout.strip())
