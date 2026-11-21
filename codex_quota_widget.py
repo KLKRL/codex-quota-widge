@@ -734,6 +734,38 @@ def status_color(remaining: float | None, theme: dict | None = None) -> str:
     return active["secondary"]
 
 
+def clamp_window_position(root: tk.Tk, x: int, y: int, width: int, height: int) -> tuple[int, int]:
+    if os.name == "nt":
+        class Point(ctypes.Structure):
+            _fields_ = [("x", ctypes.c_long), ("y", ctypes.c_long)]
+
+        class Rect(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_long) for name in ("left", "top", "right", "bottom")]
+
+        class MonitorInfo(ctypes.Structure):
+            _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", Rect), ("rcWork", Rect), ("dwFlags", ctypes.c_ulong)]
+
+        user32 = ctypes.windll.user32
+        user32.MonitorFromPoint.argtypes = [Point, ctypes.c_uint]
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.POINTER(MonitorInfo)]
+        user32.GetMonitorInfoW.restype = ctypes.c_int
+        monitor = user32.MonitorFromPoint(Point(x + width // 2, y + height // 2), 2)
+        info = MonitorInfo()
+        info.cbSize = ctypes.sizeof(MonitorInfo)
+        if monitor and user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+            area = info.rcWork
+            min_x, min_y = area.left + 8, area.top + 8
+            max_x = max(min_x, area.right - width - 8)
+            max_y = max(min_y, area.bottom - height - 8)
+            return min(max(x, min_x), max_x), min(max(y, min_y), max_y)
+
+    root.update_idletasks()
+    max_x = max(8, root.winfo_screenwidth() - width - 8)
+    max_y = max(8, root.winfo_screenheight() - height - 8)
+    return min(max(x, 8), max_x), min(max(y, 8), max_y)
+
+
 class QuotaWidget:
     def __init__(self) -> None:
         self.settings = read_settings()
@@ -755,8 +787,13 @@ class QuotaWidget:
 
         self.window_w = int(WINDOW_W * self.scale)
         self.window_h = int(WINDOW_H * self.scale)
-        x = int(self.settings.get("x", self.root.winfo_screenwidth() - self.window_w - 40))
-        y = int(self.settings.get("y", 90))
+        saved_x = int(self.settings.get("x", self.root.winfo_screenwidth() - self.window_w - 40))
+        saved_y = int(self.settings.get("y", 90))
+        x, y = clamp_window_position(self.root, saved_x, saved_y, self.window_w, self.window_h)
+        if (x, y) != (saved_x, saved_y):
+            self.settings["x"] = x
+            self.settings["y"] = y
+            write_settings(self.settings)
         self.root.geometry(f"{self.window_w}x{self.window_h}+{x}+{y}")
 
         self.canvas = tk.Canvas(self.root, width=self.window_w, height=self.window_h, bg=self.theme["card"], highlightthickness=0)
