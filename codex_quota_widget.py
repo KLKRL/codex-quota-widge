@@ -1044,12 +1044,23 @@ def run_powershell(command: str) -> subprocess.CompletedProcess[str]:
 
 def is_desktop_codex_running() -> bool:
     command = (
-        "Get-CimInstance Win32_Process | "
-        "Where-Object { $_.Name -ieq 'Codex.exe' -and ("
-        "$_.ExecutablePath -like '*WindowsApps*OpenAI.Codex*' -or "
-        "$_.ExecutablePath -like '*\\OpenAI\\Codex\\*'"
-        ") } | "
-        "Select-Object -First 1 -ExpandProperty ProcessId"
+        "$package = Get-AppxPackage -Name 'OpenAI.Codex' | Select-Object -First 1; "
+        "$root = if ($package -and $package.InstallLocation) { "
+        "[IO.Path]::GetFullPath($package.InstallLocation).TrimEnd('\\') + '\\' "
+        "} else { $null }; "
+        "$processes = Get-CimInstance Win32_Process; "
+        "foreach ($process in $processes) { "
+        "$path = $process.ExecutablePath; "
+        "$isCodex = $false; "
+        "if ($root -and $path -and $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { "
+        "$isCodex = $true "
+        "} elseif ($path -and $process.Name -match '^(ChatGPT|Codex)\\.exe$' -and "
+        "$path -match '\\\\OpenAI\\\\Codex\\\\') { $isCodex = $true }; "
+        "if ($isCodex) { "
+        "$window = Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue; "
+        "if ($window -and $window.MainWindowHandle -ne 0) { "
+        "Write-Output $process.ProcessId; break "
+        "} } }"
     )
     return bool(run_powershell(command).stdout.strip())
 

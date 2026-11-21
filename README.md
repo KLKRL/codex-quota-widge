@@ -11,7 +11,7 @@
 - 显示可用的 rate-limit reset credits 数量；复制摘要时也会带上重置次数。
 - 右键菜单支持重新读取、切换配色、切换大小、复制摘要、切换置顶和退出。
 - 可拖动位置，位置保存到 `D:\Codex\quota_widget\settings.json`。
-- 可安装 watcher：Codex Desktop 打开时自动启动小窗，Codex Desktop 关闭时自动关闭小窗。
+- 可安装 watcher：按 Windows 注册的 `OpenAI.Codex` 应用包动态定位 Codex，并检测包内真实主窗口；Codex 打开时自动启动小窗，关闭时自动关闭小窗，不依赖每次更新都会变化的版本目录或固定进程名。
 - 右键菜单可切换内置配色：莓果白、奶油粉、樱花、薄荷、天空、夜粉。
 
 ## 使用
